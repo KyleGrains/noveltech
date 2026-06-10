@@ -9,6 +9,8 @@ The first version is dependency-free and deterministic. It does not call an AI
 API; the generation engine is intentionally modular so a model-backed writer can
 be added later.
 
+PDF technical sources are supported when `pdftotext` is installed.
+
 ## Run
 
 From the repo root:
@@ -18,6 +20,28 @@ PYTHONPATH=src python3 -m noveltech mix \
   --technical examples/technical.txt \
   --novel examples/novel.txt \
   --chapters 3
+```
+
+Use a built-in public-domain story preset:
+
+```bash
+PYTHONPATH=src python3 -m noveltech public-novels
+
+PYTHONPATH=src python3 -m noveltech mix \
+  --technical ldd3/ch06.pdf \
+  --public-novel sherlock-holmes \
+  --chapters 6 \
+  --out out/ldd3-ch06-sherlock.md
+```
+
+Or choose from an interactive list:
+
+```bash
+PYTHONPATH=src python3 -m noveltech mix \
+  --technical ldd3/ch06.pdf \
+  --choose-public-novel \
+  --chapters 6 \
+  --out out/session.md
 ```
 
 Write to a file:

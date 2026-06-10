@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from .models import Concept, StorySeed
@@ -42,9 +44,58 @@ STOPWORDS = {
     "would",
 }
 
+PROSE_STARTERS = {
+    "a",
+    "although",
+    "an",
+    "another",
+    "applications",
+    "before",
+    "but",
+    "each",
+    "for",
+    "how",
+    "if",
+    "in",
+    "many",
+    "most",
+    "now",
+    "once",
+    "sometimes",
+    "the",
+    "this",
+    "to",
+    "user",
+    "we",
+    "what",
+    "when",
+}
+
 
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def read_source_text(path: Path) -> str:
+    if path.suffix.lower() == ".pdf":
+        return read_pdf_text(path)
+    return read_text(path)
+
+
+def read_pdf_text(path: Path) -> str:
+    if not path.exists():
+        raise FileNotFoundError(path)
+    if shutil.which("pdftotext") is None:
+        raise RuntimeError("pdftotext is required to read PDF sources")
+
+    result = subprocess.run(
+        ["pdftotext", "-layout", str(path), "-"],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    return clean_pdf_text(result.stdout)
 
 
 def split_paragraphs(text: str) -> list[str]:
@@ -55,15 +106,14 @@ def split_paragraphs(text: str) -> list[str]:
 
 def extract_concepts(text: str, limit: int = 8) -> list[Concept]:
     paragraphs = semantic_blocks(split_paragraphs(text))
-    scored = sorted(
-        ((score_paragraph(paragraph), index, paragraph) for index, paragraph in enumerate(paragraphs)),
-        reverse=True,
-    )
+    ranked = rank_blocks(paragraphs)
     concepts: list[Concept] = []
 
-    for _, index, paragraph in scored:
+    for index, paragraph in ranked:
         if len(concepts) >= limit:
             break
+        if is_code_like(paragraph):
+            continue
         title = concept_title(paragraph)
         if not title:
             continue
@@ -92,18 +142,121 @@ def extract_concepts(text: str, limit: int = 8) -> list[Concept]:
     return concepts
 
 
+def clean_pdf_text(text: str) -> str:
+    cleaned_lines: list[str] = []
+    for raw_line in text.replace("\f", "\n").splitlines():
+        line = raw_line.strip()
+        if not line:
+            cleaned_lines.append("")
+            continue
+        if re.match(r"^,ch\d+\.", line):
+            continue
+        if line.isdigit():
+            continue
+        if "This is the Title of the Book" in line:
+            continue
+        if line.startswith("Copyright "):
+            continue
+        if re.match(r"^\d+\s*\|\s*Chapter\s+\d+", line, flags=re.IGNORECASE):
+            continue
+        if re.match(r"^[A-Za-z0-9 _-]+\|\s*\d+$", line):
+            continue
+        cleaned_lines.append(raw_line)
+    return "\n".join(cleaned_lines)
+
+
+def rank_blocks(paragraphs: list[str]) -> list[tuple[int, str]]:
+    heading_led = [
+        (index, paragraph)
+        for index, paragraph in enumerate(paragraphs)
+        if heading_prefix(paragraph) and not is_code_like(paragraph)
+    ]
+    body_led = [
+        (score_paragraph(paragraph), index, paragraph)
+        for index, paragraph in enumerate(paragraphs)
+        if not heading_prefix(paragraph) and not is_code_like(paragraph)
+    ]
+    body_led.sort(key=lambda item: (-item[0], item[1]))
+    return heading_led + [(index, paragraph) for _, index, paragraph in body_led]
+
+
 def semantic_blocks(paragraphs: list[str]) -> list[str]:
     blocks: list[str] = []
     index = 0
     while index < len(paragraphs):
         paragraph = paragraphs[index]
-        if paragraph.endswith(":") and index + 1 < len(paragraphs):
-            blocks.append(f"{paragraph} {paragraphs[index + 1]}")
+        if is_heading(paragraph) and index + 1 < len(paragraphs):
+            heading = paragraph.rstrip(":")
+            blocks.append(f"{heading}: {paragraphs[index + 1]}")
             index += 2
         else:
             blocks.append(paragraph)
             index += 1
     return blocks
+
+
+def is_heading(paragraph: str) -> bool:
+    stripped = paragraph.strip().rstrip(":")
+    words = stripped.split()
+    if not 1 <= len(words) <= 7:
+        return False
+    if len(stripped) > 80:
+        return False
+    if re.search(r"[.!?;]$", stripped):
+        return False
+    if re.search(r"[(){}=#*_|]", stripped):
+        return False
+    if stripped.lower().startswith(("chapter ", "page ")):
+        return False
+    if stripped.lower().startswith(("case ", "return ", "if ", "else ", "for ", "while ")):
+        return False
+    return True
+
+
+def is_code_like(paragraph: str) -> bool:
+    stripped = paragraph.strip()
+    lowered = stripped.lower()
+    if lowered.startswith(
+        (
+            "case ",
+            "#define",
+            "return ",
+            "if ",
+            "else ",
+            "for ",
+            "while ",
+            "switch ",
+            "struct ",
+            "int ",
+            "void ",
+        )
+    ):
+        return True
+    code_marks = sum(stripped.count(mark) for mark in (";", "{", "}", "=", "/*", "*/"))
+    if code_marks >= 2 and len(stripped) < 500:
+        return True
+    if re.search(r"\b[A-Z][A-Z0-9_]{4,}\b", stripped) and code_marks:
+        return True
+    return False
+
+
+def heading_prefix(paragraph: str) -> str:
+    if ":" not in paragraph:
+        return inline_heading_prefix(paragraph)
+    before, _ = paragraph.split(":", 1)
+    return before if is_heading(before) else inline_heading_prefix(paragraph)
+
+
+def inline_heading_prefix(paragraph: str) -> str:
+    words = paragraph.split()
+    max_heading_words = min(7, len(words) - 1)
+    for split_at in range(1, max_heading_words + 1):
+        left = " ".join(words[:split_at])
+        right_raw = words[split_at].strip(".,;:()[]")
+        right = right_raw.lower()
+        if is_heading(left) and right in PROSE_STARTERS and right_raw[:1].isupper():
+            return left.rstrip(":")
+    return ""
 
 
 def extract_story_seed(text: str) -> StorySeed:
@@ -150,9 +303,13 @@ def score_paragraph(paragraph: str) -> int:
 
 
 def concept_title(paragraph: str) -> str:
+    inline_heading = inline_heading_prefix(paragraph)
+    if inline_heading:
+        return title_case(inline_heading)
+
     if ":" in paragraph:
         before, after = paragraph.split(":", 1)
-        if 1 <= len(before.split()) <= 8:
+        if is_heading(before):
             return title_case(before)
         paragraph = after
 
@@ -206,7 +363,22 @@ def extract_keywords(text: str, limit: int = 8) -> tuple[str, ...]:
 
 
 def title_case(text: str) -> str:
-    return " ".join(part.capitalize() for part in normalize_space(text).split())
+    return " ".join(title_word(part) for part in normalize_space(text).split())
+
+
+def title_word(word: str) -> str:
+    special = {
+        "ioctl": "ioctl",
+        "i/o": "I/O",
+    }
+    lowered = word.lower()
+    if lowered in special:
+        return special[lowered]
+    if any(separator in word for separator in ("/", "_")):
+        return word.upper() if word.upper() == word else word
+    if word.upper() == word and len(word) <= 5:
+        return word
+    return word.capitalize()
 
 
 def normalize_space(text: str) -> str:
