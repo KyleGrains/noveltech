@@ -1,0 +1,22 @@
+State machines:
+
+A state machine is a model where a system can be in one state at a time and
+changes state only through defined transitions. This helps designers make
+behavior predictable because every event has a limited set of possible outcomes.
+
+Event loops:
+
+An event loop waits for input, dispatches work, and returns to waiting. Event
+loops are common in user interfaces and servers because they let a program
+respond to many small events without writing one giant linear script.
+
+Backpressure:
+
+Backpressure means slowing producers when consumers cannot keep up. Without
+backpressure, queues grow, memory rises, and the system may fail under load.
+
+Invariants:
+
+An invariant is a condition that must stay true while a program runs. Good
+invariants make bugs easier to find because the system has clear promises that
+can be checked after each operation.
