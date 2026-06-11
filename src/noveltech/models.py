@@ -44,3 +44,32 @@ class MixedBook:
     story_seed: StorySeed
     scenes: tuple[Scene, ...]
     closing_review: tuple[ReviewPrompt, ...]
+
+
+@dataclass(frozen=True)
+class Passage:
+    title: str
+    text: str
+    start_percent: float
+    end_percent: float
+
+
+@dataclass(frozen=True)
+class ReadingSession:
+    number: int
+    novel: Passage
+    technical: Passage
+    bridge: str
+    novel_guide: str
+    technical_guide: str
+    checks: tuple[ReviewPrompt, ...]
+
+
+@dataclass(frozen=True)
+class ReadingPlan:
+    title: str
+    novel_title: str
+    technical_title: str
+    sessions: tuple[ReadingSession, ...]
+    source_a_label: str = "Novel"
+    source_b_label: str = "Technical"

@@ -1,5 +1,14 @@
-"""Novel-style technical learning mixer."""
+"""Fuse two sources into paired reading sessions."""
 
-__all__ = ["__version__"]
+from .reader import create_fusion_plan, create_fusion_plan_from_paths, create_fusion_plan_from_sources
+from .read_render import render_reading_plan_markdown
+
+__all__ = [
+    "__version__",
+    "create_fusion_plan",
+    "create_fusion_plan_from_paths",
+    "create_fusion_plan_from_sources",
+    "render_reading_plan_markdown",
+]
 
 __version__ = "0.1.0"

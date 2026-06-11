@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "noveltech"
 version = "0.1.0"
-description = "Blend technical learning into novel-style reading sessions."
+description = "Fuse two text sources into paired reading sessions."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "noveltech contributors" }]

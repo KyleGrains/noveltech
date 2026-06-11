@@ -1,6 +1,15 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from .models import StorySeed
+
+
+@dataclass(frozen=True)
+class PublicNovel:
+    key: str
+    seed: StorySeed
+    gutenberg_url: str
 
 
 PUBLIC_NOVELS: dict[str, StorySeed] = {
@@ -76,6 +85,44 @@ PUBLIC_NOVELS: dict[str, StorySeed] = {
     ),
 }
 
+PUBLIC_NOVEL_SOURCES: dict[str, PublicNovel] = {
+    "sherlock-holmes": PublicNovel(
+        key="sherlock-holmes",
+        seed=PUBLIC_NOVELS["sherlock-holmes"],
+        gutenberg_url="https://www.gutenberg.org/files/1661/1661-0.txt",
+    ),
+    "alice": PublicNovel(
+        key="alice",
+        seed=PUBLIC_NOVELS["alice"],
+        gutenberg_url="https://www.gutenberg.org/files/11/11-0.txt",
+    ),
+    "frankenstein": PublicNovel(
+        key="frankenstein",
+        seed=PUBLIC_NOVELS["frankenstein"],
+        gutenberg_url="https://www.gutenberg.org/files/84/84-0.txt",
+    ),
+    "dracula": PublicNovel(
+        key="dracula",
+        seed=PUBLIC_NOVELS["dracula"],
+        gutenberg_url="https://www.gutenberg.org/files/345/345-0.txt",
+    ),
+    "moby-dick": PublicNovel(
+        key="moby-dick",
+        seed=PUBLIC_NOVELS["moby-dick"],
+        gutenberg_url="https://www.gutenberg.org/files/2701/2701-0.txt",
+    ),
+    "treasure-island": PublicNovel(
+        key="treasure-island",
+        seed=PUBLIC_NOVELS["treasure-island"],
+        gutenberg_url="https://www.gutenberg.org/files/120/120-0.txt",
+    ),
+    "pride-and-prejudice": PublicNovel(
+        key="pride-and-prejudice",
+        seed=PUBLIC_NOVELS["pride-and-prejudice"],
+        gutenberg_url="https://www.gutenberg.org/files/1342/1342-0.txt",
+    ),
+}
+
 
 def public_novel_choices() -> list[tuple[str, StorySeed]]:
     return sorted(PUBLIC_NOVELS.items(), key=lambda item: item[1].title)
@@ -87,6 +134,14 @@ def get_public_novel(key: str) -> StorySeed:
     except KeyError as exc:
         choices = ", ".join(PUBLIC_NOVELS)
         raise KeyError(f"unknown public novel preset: {key}; choices: {choices}") from exc
+
+
+def get_public_novel_source(key: str) -> PublicNovel:
+    try:
+        return PUBLIC_NOVEL_SOURCES[key]
+    except KeyError as exc:
+        choices = ", ".join(PUBLIC_NOVEL_SOURCES)
+        raise KeyError(f"unknown public novel source: {key}; choices: {choices}") from exc
 
 
 def choose_public_novel() -> StorySeed:
