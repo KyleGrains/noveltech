@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from .html_render import render_reading_plan_html
 from .ingest import extract_concepts, extract_story_seed, read_source_text
 from .mixer import mix_books
 from .presets import PUBLIC_NOVELS, choose_public_novel, get_public_novel, public_novel_choices
@@ -72,7 +73,8 @@ def build_parser() -> argparse.ArgumentParser:
     fuse.add_argument("--sessions", type=int, default=8, help="number of paired sessions")
     fuse.add_argument("--words-a", type=int, default=650, help="max words per first-source passage")
     fuse.add_argument("--words-b", type=int, default=420, help="max words per second-source passage")
-    fuse.add_argument("--out", type=Path, help="output Markdown path")
+    fuse.add_argument("--format", choices=("markdown", "html"), help="output format; defaults from --out suffix")
+    fuse.add_argument("--out", type=Path, help="output path")
     fuse.set_defaults(handler=run_fuse)
 
     read = subcommands.add_parser(
@@ -96,7 +98,8 @@ def build_parser() -> argparse.ArgumentParser:
     read.add_argument("--technical-title", help="display title for the technical source")
     read.add_argument("--novel-words", type=int, default=650, help="max words per novel passage")
     read.add_argument("--technical-words", type=int, default=420, help="max words per technical passage")
-    read.add_argument("--out", type=Path, help="output Markdown path")
+    read.add_argument("--format", choices=("markdown", "html"), help="output format; defaults from --out suffix")
+    read.add_argument("--out", type=Path, help="output path")
     read.set_defaults(handler=run_read)
 
     mix = subcommands.add_parser("mix", help="generate a mixed reading session")
@@ -177,8 +180,8 @@ def run_fuse(args: argparse.Namespace) -> int:
         source_a_label=args.label_a,
         source_b_label=args.label_b,
     )
-    markdown = render_reading_plan_markdown(plan)
-    write_or_print(markdown, args.out)
+    rendered = render_plan(plan, args.out, args.format)
+    write_or_print(rendered, args.out)
     return 0
 
 
@@ -208,10 +211,22 @@ def run_read(args: argparse.Namespace) -> int:
         novel_words=args.novel_words,
         technical_words=args.technical_words,
     )
-    markdown = render_reading_plan_markdown(plan)
-
-    write_or_print(markdown, args.out)
+    rendered = render_plan(plan, args.out, args.format)
+    write_or_print(rendered, args.out)
     return 0
+
+
+def render_plan(plan, output_path: Path | None, output_format: str | None) -> str:
+    selected_format = output_format or format_from_path(output_path)
+    if selected_format == "html":
+        return render_reading_plan_html(plan)
+    return render_reading_plan_markdown(plan)
+
+
+def format_from_path(output_path: Path | None) -> str:
+    if output_path and output_path.suffix.lower() in {".html", ".htm"}:
+        return "html"
+    return "markdown"
 
 
 def write_or_print(markdown: str, output_path: Path | None) -> None:

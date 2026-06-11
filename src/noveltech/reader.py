@@ -304,10 +304,24 @@ def group_evenly(
 
 
 def trim_to_words(text: str, max_words: int) -> str:
-    words = text.split()
-    if len(words) <= max_words:
-        return normalize_space(text)
-    return " ".join(words[:max_words]).rstrip() + " ..."
+    blocks = [normalize_space(block) for block in re.split(r"\n\s*\n+", text) if normalize_space(block)]
+    trimmed_blocks: list[str] = []
+    words_remaining = max_words
+
+    for block in blocks:
+        words = block.split()
+        if not words:
+            continue
+        if len(words) <= words_remaining:
+            trimmed_blocks.append(block)
+            words_remaining -= len(words)
+            continue
+
+        if words_remaining > 0:
+            trimmed_blocks.append(" ".join(words[:words_remaining]).rstrip() + " ...")
+        break
+
+    return "\n\n".join(trimmed_blocks)
 
 
 def strip_gutenberg_boilerplate(text: str) -> str:

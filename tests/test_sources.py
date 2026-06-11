@@ -11,10 +11,11 @@ class SourceTests(unittest.TestCase):
             """
             <html>
               <head><title>Chapter 9: Interrupts</title><script>ignore()</script></head>
-              <body>
+                  <body>
                 <nav>menu item should not become reading text</nav>
                 <main>
                   <h1>Interrupts</h1>
+                  <ul><li>Save context</li><li>Run the handler</li></ul>
                   <p>Interrupts let a microcontroller respond to asynchronous events.</p>
                   <p>The CPU can resume previous work after the handler finishes.</p>
                 </main>
@@ -24,6 +25,8 @@ class SourceTests(unittest.TestCase):
         )
 
         self.assertEqual(parsed.title, "Chapter 9: Interrupts")
+        self.assertIn("# Interrupts", parsed.text)
+        self.assertIn("- Save context", parsed.text)
         self.assertIn("Interrupts let a microcontroller", parsed.text)
         self.assertIn("resume previous work", parsed.text)
         self.assertNotIn("menu item", parsed.text)

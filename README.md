@@ -43,8 +43,12 @@ PYTHONPATH=src python3 -m noveltech fuse \
   --title-a "Twilight" \
   --title-b "Chapter 9: Interrupts" \
   --sessions 8 \
-  --out out/twilight-interrupts-feed.md
+  --out out/twilight-interrupts-feed.html
 ```
+
+When `--out` ends in `.html`, `fuse` writes a browser-readable page with
+separate source panels and preserved paragraph/list/code structure. Use
+`--format markdown` if you want Markdown even with another extension.
 
 Generated feeds can include excerpts from your local sources, so keep `out/`
 private when using books you do not have rights to redistribute.
@@ -136,6 +140,7 @@ PYTHONPATH=src python3 -m noveltech mix \
 - `mixer.py`: weave story scenes with technical concepts
 - `reader.py`: build generic two-source fusion plans
 - `read_render.py`: render paired reading plans
+- `html_render.py`: render browser-readable paired reading pages
 - `render.py`: output Markdown
 - `cli.py`: command-line interface
 

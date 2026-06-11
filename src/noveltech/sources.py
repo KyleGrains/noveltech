@@ -127,7 +127,7 @@ def parse_html_text(html: str) -> ParsedHtml:
     parser.close()
     return ParsedHtml(
         title=normalize_space(" ".join(parser.title_parts)),
-        text=clean_html_text(" ".join(parser.text_parts)),
+        text=clean_html_text("".join(parser.text_parts)),
     )
 
 
@@ -167,6 +167,7 @@ class ReadableHtmlParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.skip_depth = 0
+        self.in_pre = False
         self.in_title = False
         self.title_parts: list[str] = []
         self.text_parts: list[str] = []
@@ -177,8 +178,16 @@ class ReadableHtmlParser(HTMLParser):
             return
         if tag == "title":
             self.in_title = True
-        if tag in self.block_tags:
-            self.text_parts.append("\n")
+        if tag == "pre":
+            self.in_pre = True
+            self.text_parts.append("\n\n```text\n")
+        elif tag == "li":
+            self.text_parts.append("\n- ")
+        elif tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            level = int(tag[1])
+            self.text_parts.append("\n\n" + ("#" * min(level, 3)) + " ")
+        elif tag in self.block_tags:
+            self.text_parts.append("\n\n")
 
     def handle_endtag(self, tag: str) -> None:
         if tag in self.skip_tags:
@@ -186,8 +195,11 @@ class ReadableHtmlParser(HTMLParser):
             return
         if tag == "title":
             self.in_title = False
-        if tag in self.block_tags:
-            self.text_parts.append("\n")
+        if tag == "pre":
+            self.in_pre = False
+            self.text_parts.append("\n```\n\n")
+        elif tag in self.block_tags:
+            self.text_parts.append("\n\n")
 
     def handle_data(self, data: str) -> None:
         text = data.strip()
@@ -198,10 +210,36 @@ class ReadableHtmlParser(HTMLParser):
             return
         if self.skip_depth:
             return
-        self.text_parts.append(text)
+        if self.in_pre:
+            self.text_parts.append(data.rstrip("\n"))
+            return
+        self.text_parts.append(normalize_space(data) + " ")
 
 
 def clean_html_text(text: str) -> str:
-    lines = [normalize_space(line) for line in re.split(r"\n+", text)]
-    lines = [line for line in lines if line]
-    return "\n\n".join(lines)
+    cleaned_lines: list[str] = []
+    in_code = False
+    for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").splitlines():
+        if raw_line.strip().startswith("```"):
+            line = raw_line.strip()
+            if cleaned_lines and cleaned_lines[-1] != "":
+                cleaned_lines.append("")
+            cleaned_lines.append(line)
+            in_code = not in_code
+            continue
+
+        if in_code:
+            cleaned_lines.append(raw_line.rstrip())
+            continue
+
+        line = normalize_space(raw_line)
+        if line:
+            cleaned_lines.append(line)
+        elif cleaned_lines and cleaned_lines[-1] != "":
+            cleaned_lines.append("")
+
+    while cleaned_lines and cleaned_lines[0] == "":
+        cleaned_lines.pop(0)
+    while cleaned_lines and cleaned_lines[-1] == "":
+        cleaned_lines.pop()
+    return "\n".join(cleaned_lines)

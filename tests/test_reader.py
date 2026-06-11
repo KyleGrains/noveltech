@@ -11,6 +11,7 @@ from noveltech.reader import (
     extract_novel_passages,
     extract_technical_passages,
     strip_gutenberg_boilerplate,
+    trim_to_words,
 )
 from noveltech.read_render import render_reading_plan_markdown
 
@@ -41,6 +42,13 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(len(passages), 2)
         self.assertIn("First scene", passages[0].text)
         self.assertIn("Third scene", passages[1].text)
+
+    def test_trim_to_words_preserves_paragraph_breaks(self) -> None:
+        text = "First paragraph stays separate.\n\nSecond paragraph stays separate."
+
+        trimmed = trim_to_words(text, max_words=20)
+
+        self.assertEqual(trimmed, "First paragraph stays separate.\n\nSecond paragraph stays separate.")
 
     def test_extract_technical_passages_uses_source_order(self) -> None:
         text = """
